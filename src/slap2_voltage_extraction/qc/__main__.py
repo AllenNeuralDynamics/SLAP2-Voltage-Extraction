@@ -16,8 +16,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-trials", type=int, default=None, help="Limit per-trial plots; metrics still cover all trials")
     parser.add_argument("--spike-threshold-sigma", type=float, default=6.0)
     parser.add_argument("--step-threshold-sigma", type=float, default=8.0)
-    parser.add_argument("--window-duration-s", type=float, default=60.0)
-    parser.add_argument("--window-stride-s", type=float, default=30.0)
+    parser.add_argument("--window-duration-s", type=float, default=120.0)
+    parser.add_argument("--window-stride-s", type=float, default=60.0)
     parser.add_argument("--windows-per-category", type=int, default=5)
     return parser.parse_args()
 

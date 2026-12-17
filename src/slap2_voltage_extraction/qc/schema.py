@@ -121,6 +121,31 @@ def build_quality_control(
         )
         metrics.append(
             metric(
+                f"{path_name} full-session fluorescence",
+                path_rois,
+                tags=[path_name, "full_session", "fluorescence"],
+                reference=references.get(f"full_session_fluorescence:{path_name}"),
+                description="Pooled and per-ROI raw fluorescence shown against F0 across the entire available session.",
+            )
+        )
+        metrics.append(
+            metric(
+                f"{path_name} photobleaching",
+                [
+                    {
+                        "roi": row["roi"],
+                        "raw_drift_fraction": row["raw_drift_fraction"],
+                        "f0_drift_fraction": row["f0_drift_fraction"],
+                    }
+                    for row in path_rois
+                ],
+                tags=[path_name, "full_session", "photobleaching"],
+                reference=references.get(f"photobleaching:{path_name}"),
+                description="Per-ROI full-session F0 retention with first-to-last raw and baseline drift measurements.",
+            )
+        )
+        metrics.append(
+            metric(
                 f"{path_name} trial metrics",
                 path_trials,
                 tags=[path_name, "trials"],
@@ -146,7 +171,7 @@ def build_quality_control(
                         tags=[path_name, "representative_windows", category],
                         reference=references.get(f"windows:{path_name}:{category}"),
                         description=(
-                            "Selected one-minute review windows with measurements and human-readable selection reasons."
+                            "Selected configured-duration review windows with measurements and human-readable selection reasons."
                         ),
                     )
                 )

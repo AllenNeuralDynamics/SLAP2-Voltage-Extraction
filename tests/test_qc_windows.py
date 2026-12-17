@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from slap2_voltage_extraction.qc import QCConfig
 from slap2_voltage_extraction.qc.windows import measure_windows, select_representative_windows
 
 
@@ -56,3 +57,21 @@ def test_short_session_is_one_typical_window() -> None:
     assert len(windows) == 1
     assert selected[0]["category"] == "typical"
     assert selected[0]["duration_s"] == 10.0
+
+
+def test_default_windows_are_two_minutes_with_one_minute_stride() -> None:
+    config = QCConfig()
+    dff = np.zeros((1, 300))
+
+    windows = measure_windows(
+        dff,
+        np.ones_like(dff),
+        np.zeros(300, dtype=bool),
+        1.0,
+        path_name="Path1",
+    )
+
+    assert config.window_duration_s == 120.0
+    assert config.window_stride_s == 60.0
+    assert [row["start_time_s"] for row in windows] == [0.0, 60.0, 120.0, 180.0]
+    assert all(row["duration_s"] == 120.0 for row in windows)

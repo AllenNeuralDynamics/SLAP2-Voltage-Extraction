@@ -18,8 +18,10 @@ The input reader accepts both the repository's ROI-major temporal arrays and GIA
 
 - `quality_control.json`: AIND-schema-compliant measurements, selected windows, figure references, configuration, and Pending human-review status.
 - `global_summary.png`: ROI masks, full-session polarity-corrected traces, selected-window overlays, headline measurements, motion spans, and candidate counts.
-- `windows/PathN_best.png`: up to five lowest-artifact one-minute examples.
-- `windows/PathN_worst.png`: up to five highest-artifact one-minute examples.
+- `full_session/PathN_raw_f0.png`: pooled-total and per-ROI raw fluorescence plotted against F0 across the complete available session.
+- `full_session/PathN_photobleaching.png`: pooled-total and per-ROI F0 retention across the complete available session, normalized to the first 10%.
+- `windows/PathN_best.png`: up to five lowest-artifact two-minute examples.
+- `windows/PathN_worst.png`: up to five highest-artifact two-minute examples.
 - `windows/PathN_typical.png`: up to five examples nearest the session's typical artifact profile.
 - `signal_quality/PathN_signal_quality.png`: per-ROI validity, point noise, dynamic-range/noise, and candidate-event SNR.
 - `events/spike_candidates.png`: strongest positive-going excursion waveforms.
@@ -31,7 +33,7 @@ No CSV or PDF artifacts are emitted. All retained numeric measurements are store
 
 ## Representative windows
 
-By default, QC measures overlapping 60-second windows every 30 seconds. Window measurements include valid-data and motion fractions, robust point noise, dF/F dynamic range, F0 drift, repeated extrema, candidate-step rate, and candidate-event SNR. Selection is relative to the session rather than based on unvalidated universal thresholds.
+By default, QC measures overlapping 120-second windows every 60 seconds. Window measurements include valid-data and motion fractions, robust point noise, dF/F dynamic range, F0 drift, repeated extrema, candidate-step rate, and candidate-event SNR. Selection is relative to the session rather than based on unvalidated universal thresholds.
 
 Best windows have the lowest combined artifact burden. Worst windows emphasize both average burden and a severe single failure so motion, noise, or drift is not diluted by otherwise normal measurements. Typical windows are nearest the multivariate center of the session. Selections do not overlap and include human-readable reasons in the JSON and figure titles. Short recordings use the complete available duration.
 
@@ -44,6 +46,8 @@ Spike candidates are positive peaks in a trace after subtracting a local median 
 Step candidates compare adjacent 50 ms windows. Their scale is estimated from the complete distribution of window contrasts, and the default threshold is eight robust standard deviations. The median level change must independently exceed the same threshold.
 
 `dff_noise_sigma` estimates high-frequency point noise from the MAD of adjacent finite differences. `dff_robust_std` describes total robust trace variation. `raw_drift_fraction` and `f0_drift_fraction` compare the first and last 10% of finite values, normalized by the overall median.
+
+The full-session raw/F0 figure expresses both signals as a percentage of each trace's median F0 so pooled and per-ROI panels are visually comparable. The photobleaching figure expresses F0 as a percentage of its median during the first 10% of the session. These normalizations are display aids; the JSON retains untransformed descriptive drift measurements.
 
 `near_motion` means a candidate falls within the configured motion-edge window, 25 ms by default. Derived NaNs are reported both inside and outside the stored motion mask so censoring integrity can be checked directly.
 

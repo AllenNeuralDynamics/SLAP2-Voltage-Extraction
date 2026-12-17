@@ -48,6 +48,8 @@ def test_generate_qc_writes_portable_metrics_and_plot_hierarchy(tmp_path: Path) 
 
     assert Path(result["source"]) == source
     assert (output / "global_summary.png").stat().st_size > 1_000
+    assert (output / "full_session" / "Path1_raw_f0.png").stat().st_size > 1_000
+    assert (output / "full_session" / "Path1_photobleaching.png").stat().st_size > 1_000
     assert not (output / "trials").exists()
     assert (output / "windows" / "Path1_best.png").stat().st_size > 1_000
     assert (output / "windows" / "Path1_worst.png").stat().st_size > 1_000
@@ -62,6 +64,8 @@ def test_generate_qc_writes_portable_metrics_and_plot_hierarchy(tmp_path: Path) 
     assert all(metric.status.status == Status.PENDING for metric in quality_control.metrics)
     references = [metric.reference for metric in quality_control.metrics if metric.reference]
     assert "global_summary.png" in references
+    assert "full_session/Path1_raw_f0.png" in references
+    assert "full_session/Path1_photobleaching.png" in references
     assert "windows/Path1_best.png" in references
     assert all((output / reference).is_file() for reference in references)
     assert all((output / reference).suffix == ".png" for reference in references)

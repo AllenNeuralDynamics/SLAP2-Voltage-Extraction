@@ -93,8 +93,8 @@ def measure_windows(
     sample_rate_hz: float,
     *,
     path_name: str,
-    duration_s: float = 60.0,
-    stride_s: float = 30.0,
+    duration_s: float = 120.0,
+    stride_s: float = 60.0,
     spike_candidates: Sequence[dict[str, Any]] = (),
     step_candidates: Sequence[dict[str, Any]] = (),
 ) -> list[dict[str, Any]]:

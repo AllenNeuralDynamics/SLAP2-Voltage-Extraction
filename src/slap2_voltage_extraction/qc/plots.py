@@ -38,6 +38,41 @@ def _display_trace(values: np.ndarray, max_points: int = 20_000) -> tuple[np.nda
     return samples, displayed
 
 
+def _display_median(values: np.ndarray, max_points: int = 20_000) -> tuple[np.ndarray, np.ndarray]:
+    if values.size <= max_points:
+        return np.arange(values.size), values
+    edges = np.linspace(0, values.size, max_points + 1, dtype=np.int64)
+    samples = (edges[:-1] + edges[1:] - 1) // 2
+    displayed = np.asarray(
+        [np.nanmedian(values[start:stop]) for start, stop in zip(edges[:-1], edges[1:], strict=True)]
+    )
+    return samples, displayed
+
+
+def _pooled_trace(traces: list[np.ndarray]) -> np.ndarray:
+    values = np.stack(traces)
+    pooled = np.nansum(values, axis=0)
+    pooled[~np.any(np.isfinite(values), axis=0)] = np.nan
+    return pooled
+
+
+def _finite_median(values: np.ndarray, fallback: float = 1.0) -> float:
+    finite = values[np.isfinite(values)]
+    return float(np.median(finite)) if finite.size else fallback
+
+
+def _initial_reference(values: np.ndarray) -> float:
+    width = max(1, values.size // 10)
+    reference = _finite_median(values[:width])
+    return reference if abs(reference) > np.finfo(float).eps else 1.0
+
+
+def _format_duration(duration_s: float) -> str:
+    if duration_s < 120.0:
+        return f"{duration_s:.1f} s"
+    return f"{duration_s / 60.0:.1f} min"
+
+
 def _motion_spans(axis: plt.Axes, motion: np.ndarray, rate: float, offset: int = 0) -> None:
     padded = np.pad(motion.astype(np.int8), (1, 1))
     edges = np.flatnonzero(np.diff(padded)).reshape(-1, 2)
@@ -129,6 +164,94 @@ def plot_global_summary(
         metric_axis.set_ylim(0, max(1.0, 1.1 * max(spike_counts + step_counts, default=0)))
         metric_axis.legend(frameon=False)
     figure.suptitle(f"Voltage QC: {summary.path.parent.name}", fontsize=15)
+    figure.tight_layout()
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(destination, dpi=160, bbox_inches="tight")
+    plt.close(figure)
+    return destination
+
+
+def plot_full_session_fluorescence(
+    summary: VoltageSummary,
+    path_name: str,
+    output: str | Path,
+) -> Path:
+    """Plot pooled and per-ROI raw fluorescence against F0 for the full session."""
+
+    rate = summary.sample_rate_hz(path_name)
+    n_rois = summary.n_rois(path_name)
+    raw_traces = [summary.trace(path_name, "raw_f", roi) for roi in range(n_rois)]
+    f0_traces = [summary.trace(path_name, "f0", roi) for roi in range(n_rois)]
+    trace_pairs = [(_pooled_trace(raw_traces), _pooled_trace(f0_traces)), *zip(raw_traces, f0_traces)]
+    labels = ["Pooled total", *[f"ROI {roi + 1}" for roi in range(n_rois)]]
+    duration_s = max(raw.size for raw, _ in trace_pairs) / rate
+    motion = summary.motion_censor(path_name)
+    figure, axes = plt.subplots(
+        len(trace_pairs),
+        1,
+        figsize=(16, max(4.5, 2.5 * len(trace_pairs))),
+        squeeze=False,
+        sharex=True,
+    )
+    for axis, (raw, f0), label in zip(axes[:, 0], trace_pairs, labels, strict=True):
+        scale = abs(_finite_median(f0))
+        scale = scale if scale > np.finfo(float).eps else 1.0
+        raw_samples, displayed_raw = _display_trace(raw)
+        f0_samples, displayed_f0 = _display_median(f0)
+        axis.plot(raw_samples / rate / 60.0, 100.0 * displayed_raw / scale, color="#006d77", lw=0.45, label="Raw F")
+        axis.plot(f0_samples / rate / 60.0, 100.0 * displayed_f0 / scale, color="#d1495b", lw=1.0, label="F0")
+        _motion_spans(axis, motion, rate / 60.0)
+        axis.set_xlim(0, duration_s / 60.0)
+        axis.set_ylabel(f"{label}\n% median F0")
+        axis.grid(axis="y", alpha=0.2)
+    axes[0, 0].legend(frameon=False, ncol=2, loc="upper right")
+    axes[-1, 0].set_xlabel("Session time (min)")
+    figure.suptitle(
+        f"{path_name}: full-session raw fluorescence and F0 | {_format_duration(duration_s)}",
+        fontsize=14,
+    )
+    figure.tight_layout()
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(destination, dpi=160, bbox_inches="tight")
+    plt.close(figure)
+    return destination
+
+
+def plot_photobleaching(
+    summary: VoltageSummary,
+    path_name: str,
+    output: str | Path,
+) -> Path:
+    """Plot full-session F0 retention as a descriptive photobleaching view."""
+
+    rate = summary.sample_rate_hz(path_name)
+    n_rois = summary.n_rois(path_name)
+    f0_traces = [summary.trace(path_name, "f0", roi) for roi in range(n_rois)]
+    traces = [_pooled_trace(f0_traces), *f0_traces]
+    labels = ["Pooled total", *[f"ROI {roi + 1}" for roi in range(n_rois)]]
+    duration_s = max(trace.size for trace in traces) / rate
+    figure, axis = plt.subplots(figsize=(16, 5.5))
+    for index, (trace, label) in enumerate(zip(traces, labels, strict=True)):
+        samples, displayed = _display_median(trace)
+        retention = 100.0 * displayed / _initial_reference(trace)
+        color = "#222222" if index == 0 else COLORS[(index - 1) % len(COLORS)]
+        axis.plot(
+            samples / rate / 60.0,
+            retention,
+            color=color,
+            lw=1.4 if index == 0 else 0.8,
+            alpha=1.0 if index == 0 else 0.8,
+            label=label,
+        )
+    axis.axhline(100.0, color="#7f8c8d", ls="--", lw=0.8)
+    axis.set_xlim(0, duration_s / 60.0)
+    axis.set_xlabel("Session time (min)")
+    axis.set_ylabel("F0 retention (% of initial 10%)")
+    axis.set_title(f"{path_name}: full-session photobleaching view | {_format_duration(duration_s)}")
+    axis.grid(alpha=0.2)
+    axis.legend(frameon=False, ncol=min(4, len(traces)))
     figure.tight_layout()
     destination = Path(output)
     destination.parent.mkdir(parents=True, exist_ok=True)

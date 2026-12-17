@@ -25,8 +25,8 @@ class QCConfig:
     step_min_separation_s: float = 0.25
     motion_edge_s: float = 0.025
     concordance_max_samples: int = 100_000
-    window_duration_s: float = 60.0
-    window_stride_s: float = 30.0
+    window_duration_s: float = 120.0
+    window_stride_s: float = 60.0
     windows_per_category: int = 5
 
     def __post_init__(self) -> None:

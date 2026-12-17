@@ -11,7 +11,9 @@ from .io import VoltageSummary, find_voltage_summary
 from .plots import (
     plot_candidate_summary,
     plot_concordance,
+    plot_full_session_fluorescence,
     plot_global_summary,
+    plot_photobleaching,
     plot_representative_windows,
     plot_signal_quality,
     plot_trial_summary,
@@ -31,7 +33,7 @@ def generate_qc(
     source = find_voltage_summary(input_path)
     destination = Path(output_dir).expanduser().resolve() if output_dir else source.parent / "qc"
     destination.mkdir(parents=True, exist_ok=True)
-    for managed_directory in ("metrics", "trials", "events", "windows", "signal_quality"):
+    for managed_directory in ("metrics", "trials", "events", "windows", "signal_quality", "full_session"):
         shutil.rmtree(destination / managed_directory, ignore_errors=True)
     for managed_file in ("global_summary.png", "roi_concordance.png", "quality_control.json"):
         (destination / managed_file).unlink(missing_ok=True)
@@ -45,6 +47,19 @@ def generate_qc(
         artifacts.append(str(global_path))
         references["global_summary"] = global_path.relative_to(destination).as_posix()
         for path_name in summary.paths:
+            fluorescence_path = plot_full_session_fluorescence(
+                summary,
+                path_name,
+                destination / "full_session" / f"{path_name}_raw_f0.png",
+            )
+            photobleaching_path = plot_photobleaching(
+                summary,
+                path_name,
+                destination / "full_session" / f"{path_name}_photobleaching.png",
+            )
+            artifacts.extend((str(fluorescence_path), str(photobleaching_path)))
+            references[f"full_session_fluorescence:{path_name}"] = fluorescence_path.relative_to(destination).as_posix()
+            references[f"photobleaching:{path_name}"] = photobleaching_path.relative_to(destination).as_posix()
             signal_path = plot_signal_quality(
                 analysis,
                 path_name,
